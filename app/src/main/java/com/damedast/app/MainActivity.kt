@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -274,14 +275,101 @@ private fun ToolCard(tool: ToolItem, isSaved: Boolean, onToggleSaved: () -> Unit
 
 @Composable
 private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boolean, onToggleSaved: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(10.dp))
-        Text("صفحه اختصاصی این دسته ایجاد شده است. ابزارهای اجرایی آن پس از بررسی و انتقال نسخه قبلی اضافه می‌شوند.", color = Muted, fontSize = 13.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(20.dp))
-        Text(if (isSaved) "حذف از ذخیره‌شده‌ها" else "افزودن به ذخیره‌شده‌ها", color = Accent, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onToggleSaved() }.padding(10.dp))
-        Spacer(Modifier.height(8.dp))
-        Text("بازگشت", color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.clickable { onBack() }.padding(10.dp))
+    var textInput by rememberSaveable { mutableStateOf("") }
+    var amountInput by rememberSaveable { mutableStateOf("") }
+    var percentInput by rememberSaveable { mutableStateOf("") }
+    var calculationResult by rememberSaveable { mutableStateOf<String?>(null) }
+
+    LazyColumn(
+        Modifier.fillMaxSize().padding(padding),
+        contentPadding = PaddingValues(22.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item {
+            Text("بازگشت", color = Accent, modifier = Modifier.clickable { onBack() }.padding(vertical = 5.dp))
+            Text(title, color = MaterialTheme.colorScheme.onSurface, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (isSaved) "این دسته در ذخیره‌شده‌ها قرار دارد." else "می‌توانی این دسته را ذخیره کنی.",
+                color = Muted, fontSize = 12.sp
+            )
+            Text(
+                if (isSaved) "حذف از ذخیره‌شده‌ها" else "افزودن به ذخیره‌شده‌ها",
+                color = Accent,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { onToggleSaved() }.padding(vertical = 9.dp)
+            )
+        }
+
+        if (title == "ابزارهای متنی") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("شمارشگر متن", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        OutlinedTextField(
+                            value = textInput,
+                            onValueChange = { textInput = it },
+                            modifier = Modifier.fillMaxWidth().height(170.dp),
+                            placeholder = { Text("متن خود را اینجا وارد کن") },
+                            minLines = 5
+                        )
+                        val words = textInput.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                        val lines = if (textInput.isEmpty()) 0 else textInput.count { it == '\\n' } + 1
+                        Text("تعداد نویسه‌ها: ${textInput.length}", color = MaterialTheme.colorScheme.onSurface)
+                        Text("تعداد کلمه‌ها: $words", color = MaterialTheme.colorScheme.onSurface)
+                        Text("تعداد خط‌ها: $lines", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        } else if (title == "ابزارهای محاسباتی") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("محاسبه درصد", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("مقدار و درصد را وارد کن تا مقدار درصد محاسبه شود.", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = amountInput,
+                            onValueChange = { amountInput = it; calculationResult = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("مقدار اصلی") }
+                        )
+                        OutlinedTextField(
+                            value = percentInput,
+                            onValueChange = { percentInput = it; calculationResult = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("درصد") }
+                        )
+                        Button(
+                            onClick = {
+                                val amount = amountInput.replace(',', '.').toDoubleOrNull()
+                                val percent = percentInput.replace(',', '.').toDoubleOrNull()
+                                calculationResult = if (amount == null || percent == null) {
+                                    "لطفاً هر دو مقدار را به‌درستی وارد کن."
+                                } else {
+                                    "نتیجه: ${amount * percent / 100.0}"
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("محاسبه") }
+                        calculationResult?.let {
+                            Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        } else {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("این بخش هنوز آماده نشده است.", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "برای پیاده‌سازی دقیق امکانات قبلی، سورس نسخه وب DAMEDAST باید به پروژه اضافه شود. در این نسخه ابزار تأییدنشده به‌عنوان قابلیت فعال نمایش داده نمی‌شود.",
+                            color = Muted, fontSize = 12.sp, lineHeight = 20.sp
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
