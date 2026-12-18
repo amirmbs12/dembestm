@@ -6,33 +6,28 @@
 - Android SDK Platform 35.
 - Android device or emulator with API 24 or newer.
 
-## Steps
-1. Open the repository root in Android Studio.
-2. Select JDK 17 in Gradle JDK settings.
-3. Install Android SDK Platform 35 if prompted.
-4. Sync the project with Gradle files.
-5. Select the `app` run configuration.
-6. Run on an emulator or connected Android device.
+## Open in Android Studio
+1. Download or clone the `damedast-v8` branch.
+2. Open the repository root in Android Studio.
+3. Select JDK 17 in Gradle JDK settings.
+4. Install Android SDK Platform 35 if prompted.
+5. Sync Gradle and run the `app` configuration.
 
 ## Build from a terminal
-
-From the repository root, after a Gradle wrapper has been generated or installed:
-
+If Gradle is installed:
 ```bash
-gradle :app:assembleDebug
+gradle --no-daemon :app:assembleDebug
 ```
+The debug APK is normally written to `app/build/outputs/apk/debug/app-debug.apk`.
 
-The debug APK is normally written to:
-
-```
-app/build/outputs/apk/debug/app-debug.apk
-```
+## Automated validation
+The GitHub Actions workflow at `.github/workflows/android.yml` runs a debug build for pushes and pull requests targeting `damedast-v8`.
 
 ## Current limitations
-- A Gradle wrapper is not committed yet.
+- The repository does not yet include a Gradle wrapper.
 - No release signing configuration is included.
-- The interface is an initial UI scaffold; several destinations are placeholders.
-- No backend URL, API credentials, or production secrets are configured.
-- The PWA source has not yet been audited or migrated.
+- The current screens are a native application shell; tool execution, login, cloud sync, and subscription flows are not implemented.
+- The previous PWA source and feature inventory have not yet been supplied.
+- A successful build has not yet been confirmed locally; check the Actions run for the actual build result.
 
 Never commit signing keys, passwords, API secrets, or private user data.
