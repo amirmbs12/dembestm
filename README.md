@@ -2,41 +2,27 @@
 
 DAMEDAST is being migrated from its previous PWA form into a native Android application.
 
-## Current status
-
-The `damedast-v8` branch contains:
-- Initial native Android project configuration (Kotlin + Jetpack Compose).
-- A Persian RTL starter interface with Home, Tools, Saved, and Account navigation.
-- A visual baseline documented in `docs/V8_ARCHITECTURE.md`.
-
-This is a starter shell, not a feature-complete release. The previous PWA source and feature inventory have not yet been added to this repository, so tool cards and secondary destinations are placeholders.
-
-## Open the project
-
-Open the repository root in Android Studio. Use JDK 17 and Android SDK 35. Allow Gradle sync to complete, then run the `app` configuration on an Android device or emulator.
-
-## Project structure
-
-```
-app/
-  build.gradle.kts
-  src/main/
-    AndroidManifest.xml
-    java/com/damedast/app/MainActivity.kt
-docs/
-  V8_ARCHITECTURE.md
-  FEATURE_AUDIT_TEMPLATE.md
-  BUILD.md
-```
+## Current implementation
+- Native Android entry point using Kotlin and Jetpack Compose.
+- Persian-first interface with explicit RTL layout direction.
+- Home, Tools, Saved, and Account sections.
+- Search filters the initial tool-category list.
+- Tool detail placeholder screens.
+- Persistent light/dark appearance selection during app use and recreation.
+- GitHub Actions debug-build workflow.
 
 ## Design constraints
-
 - No purple palette.
 - No emoji in the interface.
 - Persian-first, right-to-left layouts.
 - Clear typography, restrained surfaces, and accessible touch targets.
 - Preserve confirmed existing functionality during migration.
 
-## Next step
+## Important status
+This branch is an Android foundation, not a feature-complete release. The previous PWA source, API definitions, and asset files are not present in the repository. The displayed tool categories are structural placeholders, not claims that those tools already work.
 
-Add the existing PWA source or identify its repository and branch. Audit every screen, tool, API, and stored-data flow before replacing placeholders with production functionality.
+## Build
+See [docs/BUILD.md](docs/BUILD.md). Use JDK 17 and Android SDK 35. The GitHub Actions workflow attempts a debug build on updates to this branch.
+
+## Next migration requirement
+Provide the old PWA source or its repository/branch. Each existing screen, tool, API, and stored-data flow can then be audited and migrated without guessing or dropping functionality.
