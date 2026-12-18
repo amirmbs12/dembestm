@@ -312,7 +312,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                             minLines = 5
                         )
                         val words = textInput.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-                        val lines = if (textInput.isEmpty()) 0 else textInput.count { it == '\\n' } + 1
+                        val lines = if (textInput.isEmpty()) 0 else textInput.count { it == '\n' } + 1
                         Text("تعداد نویسه‌ها: ${textInput.length}", color = MaterialTheme.colorScheme.onSurface)
                         Text("تعداد کلمه‌ها: $words", color = MaterialTheme.colorScheme.onSurface)
                         Text("تعداد خط‌ها: $lines", color = MaterialTheme.colorScheme.onSurface)
