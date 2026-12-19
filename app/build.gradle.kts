@@ -12,8 +12,8 @@ android {
         applicationId = "com.damedast.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 800
-        versionName = "8.0.0"
+        versionCode = 900
+        versionName = "9.0.0"
     }
 
     buildFeatures {
