@@ -322,6 +322,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var unitResult by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFileSize by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var qrInput by rememberSaveable { mutableStateOf("") }
     var qrBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
@@ -331,11 +332,21 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             selectedUri = uri.toString()
-            selectedFileName = runCatching {
-                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
+            val fileDetails = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val name = cursor.getString(0)
+                        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        val size = if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) cursor.getLong(sizeIndex) else -1L
+                        name to size
+                    } else null
                 }
-            }.getOrNull() ?: uri.lastPathSegment
+            }.getOrNull()
+            selectedFileName = fileDetails?.first ?: uri.lastPathSegment
+            selectedFileSize = fileDetails?.second?.takeIf { it >= 0 }?.let { size ->
+                if (size < 1024L * 1024L) String.format(java.util.Locale.US, "%.1f KB", size / 1024.0)
+                else String.format(java.util.Locale.US, "%.2f MB", size / (1024.0 * 1024.0))
+            }
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             if (title == "ابزارهای تصویری") {
                 selectedImage = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
@@ -485,9 +496,11 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                             qrBitmap = runCatching {
                                 val matrix = QRCodeWriter().encode(qrInput.trim(), BarcodeFormat.QR_CODE, 900, 900)
                                 android.graphics.Bitmap.createBitmap(900, 900, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
-                                    for (x in 0 until 900) for (y in 0 until 900) {
-                                        bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                                    val pixels = IntArray(900 * 900)
+                                    for (y in 0 until 900) for (x in 0 until 900) {
+                                        pixels[y * 900 + x] = if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
                                     }
+                                    bitmap.setPixels(pixels, 0, 900, 0, 0, 900, 900)
                                 }
                             }.getOrElse { qrError = "ساخت QR کد ممکن نشد."; null }
                         }, modifier = Modifier.fillMaxWidth(), enabled = qrInput.isNotBlank()) { Text("ساخت QR کد") }
@@ -640,7 +653,16 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(if (title == "مدیریت فایل‌ها") "انتخاب فایل از دستگاه" else "انتخاب تصویر از دستگاه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         Button(onClick = { filePicker.launch(if (title == "مدیریت فایل‌ها") arrayOf("*/*") else arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (title == "مدیریت فایل‌ها") "انتخاب فایل" else "انتخاب تصویر") }
-                        selectedFileName?.let { Text("انتخاب‌شده: $it", color = MaterialTheme.colorScheme.onSurface) }
+                        selectedFileName?.let {
+                            Text("انتخاب‌شده: $it", color = MaterialTheme.colorScheme.onSurface)
+                            selectedFileSize?.let { size -> Text("حجم فایل: $size", color = Muted, fontSize = 12.sp) }
+                            Text("پاک کردن انتخاب", color = Accent, modifier = Modifier.clickable {
+                                selectedUri = null
+                                selectedFileName = null
+                                selectedFileSize = null
+                                selectedImage = null
+                            }.padding(vertical = 5.dp))
+                        }
                         selectedImage?.let { bitmap -> Image(bitmap.asImageBitmap(), contentDescription = "پیش‌نمایش تصویر", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
                         if (selectedUri != null) {
                             Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(selectedUri), context.contentResolver.getType(Uri.parse(selectedUri))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن فایل") }
