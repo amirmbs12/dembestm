@@ -14,6 +14,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.animation.animateContentSize
+import com.google.android.gms.mlkit.codescanner.GmsBarcodeScanning
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -93,6 +97,8 @@ private val Accent = Color(0xFF167D8D)
 private val Muted = Color(0xFF71808A)
 private val ToolItems = listOf(
     ToolItem("ابزارهای روزمره", "تبدیل واحد و ابزارهای سریع", "ابزارهای پایه"),
+    ToolItem("اسکن QR کد", "خواندن کدهای QR با دوربین", "QR و کدها"),
+    ToolItem("ساخت QR کد", "تبدیل متن و لینک به QR کد", "QR و کدها"),
     ToolItem("مدیریت فایل‌ها", "انتخاب، مشاهده و اشتراک فایل", "فایل و ذخیره‌سازی"),
     ToolItem("ابزارهای متنی", "ساخت و پردازش متن", "متن و نوشتار"),
     ToolItem("ابزارهای تصویری", "انتخاب و پیش‌نمایش تصویر", "تصویر و رسانه"),
@@ -105,6 +111,7 @@ private data class PlannerTask(val title: String, val done: Boolean = false, val
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.attributes = window.attributes.apply { preferredRefreshRate = 60f }
         ReminderScheduler.createChannel(this)
         setContent { DamedastApp() }
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -281,7 +288,7 @@ private fun SearchBox(value: String, onValueChange: (String) -> Unit) {
 
 @Composable
 private fun ToolCard(tool: ToolItem, isSaved: Boolean, onToggleSaved: () -> Unit, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
+    Card(Modifier.fillMaxWidth().animateContentSize().clickable(onClick = onClick), shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 7.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(shape = RoundedCornerShape(11.dp), color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)) {
@@ -316,6 +323,10 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var qrInput by rememberSaveable { mutableStateOf("") }
+    var qrBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    var scannedQr by rememberSaveable { mutableStateOf<String?>(null) }
+    var qrError by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -431,7 +442,74 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
             )
         }
 
-        if (title == "ابزارهای متنی") {
+        if (title == "اسکن QR کد") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("اسکن کد QR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("با اسکنر امن Google Play Services، کد QR را با دوربین بخوان.", color = Muted, fontSize = 12.sp)
+                        Button(onClick = {
+                            qrError = null
+                            GmsBarcodeScanning.getClient(context).startScan()
+                                .addOnSuccessListener { barcode -> scannedQr = barcode.rawValue ?: "محتوایی در کد پیدا نشد." }
+                                .addOnCanceledListener { }
+                                .addOnFailureListener { qrError = "اسکن انجام نشد. سرویس‌های Google Play را بررسی کن." }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("شروع اسکن") }
+                        scannedQr?.let { result ->
+                            Text("نتیجه اسکن", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text(result, color = MaterialTheme.colorScheme.primary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = {
+                                    val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("QR", result))
+                                }, modifier = Modifier.weight(1f)) { Text("کپی نتیجه") }
+                                androidx.compose.material3.OutlinedButton(onClick = { scannedQr = null }, modifier = Modifier.weight(1f)) { Text("پاک کردن") }
+                            }
+                        }
+                        qrError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        } else if (title == "ساخت QR کد") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("ساخت کد QR", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        OutlinedTextField(
+                            value = qrInput, onValueChange = { qrInput = it; qrBitmap = null; qrError = null },
+                            modifier = Modifier.fillMaxWidth(), minLines = 2,
+                            label = { Text("متن یا لینک") }, placeholder = { Text("https://example.com") }
+                        )
+                        Button(onClick = {
+                            qrError = null
+                            qrBitmap = runCatching {
+                                val matrix = QRCodeWriter().encode(qrInput.trim(), BarcodeFormat.QR_CODE, 900, 900)
+                                android.graphics.Bitmap.createBitmap(900, 900, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+                                    for (x in 0 until 900) for (y in 0 until 900) {
+                                        bitmap.setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+                                    }
+                                }
+                            }.getOrElse { qrError = "ساخت QR کد ممکن نشد."; null }
+                        }, modifier = Modifier.fillMaxWidth(), enabled = qrInput.isNotBlank()) { Text("ساخت QR کد") }
+                        qrBitmap?.let { bitmap ->
+                            Image(bitmap.asImageBitmap(), contentDescription = "QR code", modifier = Modifier.fillMaxWidth().height(260.dp), contentScale = ContentScale.Fit)
+                            Button(onClick = {
+                                val values = android.content.ContentValues().apply {
+                                    put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "damedast-qr-${System.currentTimeMillis()}.png")
+                                    put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+                                    put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/DAMEDAST")
+                                }
+                                val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                                if (uri != null) runCatching {
+                                    context.contentResolver.openOutputStream(uri)?.use { out -> bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out) }
+                                }
+                            }, modifier = Modifier.fillMaxWidth()) { Text("ذخیره تصویر QR") }
+                        }
+                        qrError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
+        } else if (title == "ابزارهای متنی") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
