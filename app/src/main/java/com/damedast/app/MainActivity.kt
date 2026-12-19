@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -64,6 +65,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.json.JSONArray
+import org.json.JSONObject
 
 private val Accent = Color(0xFF167D8D)
 private val Muted = Color(0xFF71808A)
@@ -76,6 +79,7 @@ private val ToolItems = listOf(
     ToolItem("ابزارهای برنامه‌ریزی", "مدیریت کارها و زمان", "برنامه‌ریزی")
 )
 private data class ToolItem(val title: String, val description: String, val category: String)
+private data class PlannerTask(val title: String, val done: Boolean = false)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -279,6 +283,30 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var amountInput by rememberSaveable { mutableStateOf("") }
     var percentInput by rememberSaveable { mutableStateOf("") }
     var calculationResult by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val plannerPrefs = remember { context.getSharedPreferences("damedast_planner", 0) }
+    val plannerTasks = remember {
+        mutableStateListOf<PlannerTask>().apply {
+            val stored = runCatching {
+                JSONArray(plannerPrefs.getString("tasks", "[]") ?: "[]")
+            }.getOrNull()
+            if (stored != null) {
+                for (index in 0 until stored.length()) {
+                    val item = stored.optJSONObject(index) ?: continue
+                    val taskTitle = item.optString("title").trim()
+                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false)))
+                }
+            }
+        }
+    }
+    var newTask by rememberSaveable { mutableStateOf("") }
+    fun savePlannerTasks() {
+        val array = JSONArray()
+        plannerTasks.forEach { task ->
+            array.put(JSONObject().put("title", task.title).put("done", task.done))
+        }
+        plannerPrefs.edit().putString("tasks", array.toString()).apply()
+    }
 
     LazyColumn(
         Modifier.fillMaxSize().padding(padding),
@@ -353,6 +381,71 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                         ) { Text("محاسبه") }
                         calculationResult?.let {
                             Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        } else if (title == "ابزارهای برنامه‌ریزی") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("فهرست کارها", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("کارها روی همین دستگاه ذخیره می‌شوند.", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(
+                            value = newTask,
+                            onValueChange = { newTask = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("عنوان کار جدید") }
+                        )
+                        Button(
+                            onClick = {
+                                val value = newTask.trim()
+                                if (value.isNotEmpty()) {
+                                    plannerTasks.add(PlannerTask(value))
+                                    newTask = ""
+                                    savePlannerTasks()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = newTask.isNotBlank()
+                        ) { Text("افزودن کار") }
+                        if (plannerTasks.isEmpty()) {
+                            Text("هنوز کاری ثبت نشده است.", color = Muted, fontSize = 13.sp)
+                        } else {
+                            Text(
+                                "انجام‌شده: ${plannerTasks.count { it.done }} از ${plannerTasks.size}",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            plannerTasks.forEachIndexed { index, task ->
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = task.done,
+                                        onCheckedChange = { checked ->
+                                            plannerTasks[index] = task.copy(done = checked)
+                                            savePlannerTasks()
+                                        }
+                                    )
+                                    Text(
+                                        task.title,
+                                        modifier = Modifier.weight(1f),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        "حذف",
+                                        color = Accent,
+                                        modifier = Modifier.clickable {
+                                            plannerTasks.removeAt(index)
+                                            savePlannerTasks()
+                                        }.padding(8.dp)
+                                    )
+                                }
+                                HorizontalDivider(color = Muted.copy(alpha = 0.15f))
+                            }
                         }
                     }
                 }
