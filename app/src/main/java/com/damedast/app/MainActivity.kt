@@ -800,7 +800,7 @@ private fun TimeDialDialog(
                 CircularNumberDial(
                     values = (12..23).toList() + listOf(0) + (1..11).toList(),
                     selected = selectedHour,
-                    formatter = { if (it == 0) "24" else it.toString() },
+                    formatter = { it.toString().padStart(2, '0') },
                     label = "ساعت",
                     onSelect = { selectedHour = it }
                 )
