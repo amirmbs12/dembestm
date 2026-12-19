@@ -1,13 +1,20 @@
 package com.damedast.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.graphics.BitmapFactory
+import android.provider.OpenableColumns
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,6 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -77,10 +86,10 @@ import org.json.JSONObject
 private val Accent = Color(0xFF167D8D)
 private val Muted = Color(0xFF71808A)
 private val ToolItems = listOf(
-    ToolItem("ابزارهای روزمره", "ابزارهای عمومی و کاربردی", "ابزارهای پایه"),
-    ToolItem("مدیریت فایل‌ها", "مدیریت و سازمان‌دهی فایل‌ها", "فایل و ذخیره‌سازی"),
+    ToolItem("ابزارهای روزمره", "تبدیل واحد و ابزارهای سریع", "ابزارهای پایه"),
+    ToolItem("مدیریت فایل‌ها", "انتخاب، مشاهده و اشتراک فایل", "فایل و ذخیره‌سازی"),
     ToolItem("ابزارهای متنی", "ساخت و پردازش متن", "متن و نوشتار"),
-    ToolItem("ابزارهای تصویری", "کار با تصویر و محتوای بصری", "تصویر و رسانه"),
+    ToolItem("ابزارهای تصویری", "انتخاب و پیش‌نمایش تصویر", "تصویر و رسانه"),
     ToolItem("ابزارهای محاسباتی", "محاسبات و تبدیل واحدها", "محاسبه"),
     ToolItem("ابزارهای برنامه‌ریزی", "مدیریت کارها و زمان", "برنامه‌ریزی")
 )
@@ -225,7 +234,7 @@ private fun HomeScreen(
             }
         }
         items(ToolItems.take(4)) { tool -> ToolCard(tool, saved.contains(tool.title), { onToggleSaved(tool.title) }) { onSelect(tool.title) } }
-        item { Text("فهرست بالا دسته‌بندی اولیه است؛ اجرای ابزارها پس از دریافت سورس نسخه قبلی پیاده‌سازی می‌شود.", color = Muted, fontSize = 11.sp, lineHeight = 18.sp) }
+        
     }
 }
 
@@ -293,6 +302,28 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var amountInput by rememberSaveable { mutableStateOf("") }
     var percentInput by rememberSaveable { mutableStateOf("") }
     var calculationResult by rememberSaveable { mutableStateOf<String?>(null) }
+    var unitValue by rememberSaveable { mutableStateOf("") }
+    var unitCategory by rememberSaveable { mutableStateOf("طول") }
+    var unitFrom by rememberSaveable { mutableStateOf("متر") }
+    var unitTo by rememberSaveable { mutableStateOf("کیلومتر") }
+    var unitResult by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedFileName by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedImage by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedUri = uri.toString()
+            selectedFileName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull() ?: uri.lastPathSegment
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            if (title == "ابزارهای تصویری") {
+                selectedImage = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+            }
+        }
+    }
     val context = LocalContext.current
     val plannerPrefs = remember { context.getSharedPreferences("damedast_planner", 0) }
     val plannerTasks = remember {
@@ -400,6 +431,39 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     }
                 }
             }
+        } else if (title == "ابزارهای روزمره") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("تبدیل واحد", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        androidx.compose.material3.OutlinedButton(onClick = { unitCategory = "طول"; unitFrom = "متر"; unitTo = "کیلومتر"; unitResult = null }, modifier = Modifier.fillMaxWidth()) { Text("طول") }
+                        androidx.compose.material3.OutlinedButton(onClick = { unitCategory = "وزن"; unitFrom = "کیلوگرم"; unitTo = "گرم"; unitResult = null }, modifier = Modifier.fillMaxWidth()) { Text("وزن") }
+                        androidx.compose.material3.OutlinedButton(onClick = { unitCategory = "دما"; unitFrom = "سلسیوس"; unitTo = "فارنهایت"; unitResult = null }, modifier = Modifier.fillMaxWidth()) { Text("دما") }
+                        Text("گروه انتخاب‌شده: $unitCategory", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(value = unitValue, onValueChange = { unitValue = it; unitResult = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("مقدار") })
+                        val options = when (unitCategory) { "طول" -> listOf("متر", "کیلومتر", "سانتی‌متر", "میلی‌متر"); "وزن" -> listOf("کیلوگرم", "گرم", "تن"); else -> listOf("سلسیوس", "فارنهایت", "کلوین") }
+                        androidx.compose.material3.OutlinedButton(onClick = { unitFrom = options[(options.indexOf(unitFrom) + 1).mod(options.size)] ; unitResult = null }, modifier = Modifier.fillMaxWidth()) { Text("واحد مبدأ: $unitFrom (برای تغییر بزن)") }
+                        androidx.compose.material3.OutlinedButton(onClick = { unitTo = options[(options.indexOf(unitTo) + 1).mod(options.size)]; unitResult = null }, modifier = Modifier.fillMaxWidth()) { Text("واحد مقصد: $unitTo (برای تغییر بزن)") }
+                        Button(onClick = {
+                            val value = unitValue.replace(',', '.').toDoubleOrNull()
+                            unitResult = if (value == null) "مقدار معتبر وارد کن." else {
+                                val base = when (unitCategory) {
+                                    "طول" -> value * when (unitFrom) { "کیلومتر" -> 1000.0; "سانتی‌متر" -> 0.01; "میلی‌متر" -> 0.001; else -> 1.0 }
+                                    "وزن" -> value * when (unitFrom) { "گرم" -> 0.001; "تن" -> 1000.0; else -> 1.0 }
+                                    else -> when (unitFrom) { "فارنهایت" -> (value - 32) * 5 / 9 + 273.15; "کلوین" -> value; else -> value + 273.15 }
+                                }
+                                val output = when (unitCategory) {
+                                    "طول" -> base / when (unitTo) { "کیلومتر" -> 1000.0; "سانتی‌متر" -> 0.01; "میلی‌متر" -> 0.001; else -> 1.0 }
+                                    "وزن" -> base / when (unitTo) { "گرم" -> 0.001; "تن" -> 1000.0; else -> 1.0 }
+                                    else -> when (unitTo) { "فارنهایت" -> (base - 273.15) * 9 / 5 + 32; "کلوین" -> base; else -> base - 273.15 }
+                                }
+                                "نتیجه: ${"%.4f".format(java.util.Locale.US, output).trimEnd('0').trimEnd('.') } $unitTo"
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) { Text("تبدیل") }
+                        unitResult?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
         } else if (title == "ابزارهای محاسباتی") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -434,6 +498,55 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                         ) { Text("محاسبه") }
                         calculationResult?.let {
                             Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("محاسبه‌گر", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("چهار عمل اصلی و میانگین چند عدد", color = Muted, fontSize = 12.sp)
+                        OutlinedTextField(value = amountInput, onValueChange = { amountInput = it; calculationResult = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عدد اول") })
+                        OutlinedTextField(value = percentInput, onValueChange = { percentInput = it; calculationResult = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عدد دوم") })
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("+", "−", "×", "÷").forEach { op ->
+                                Button(onClick = {
+                                    val a = amountInput.replace(',', '.').toDoubleOrNull(); val b = percentInput.replace(',', '.').toDoubleOrNull()
+                                    calculationResult = if (a == null || b == null) "هر دو عدد را درست وارد کن." else if (op == "÷" && b == 0.0) "تقسیم بر صفر ممکن نیست." else "نتیجه: ${when(op) { "+" -> a+b; "−" -> a-b; "×" -> a*b; else -> a/b }}"
+                                }, modifier = Modifier.weight(1f)) { Text(op) }
+                            }
+                        }
+                        calculationResult?.let { Text(it, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
+                    }
+                }
+            }
+        } else if (title == "ابزارهای متنی") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("ابزارهای متن", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        OutlinedTextField(value = textInput, onValueChange = { textInput = it }, modifier = Modifier.fillMaxWidth().height(170.dp), placeholder = { Text("متن خود را وارد کن") }, minLines = 5)
+                        val words = textInput.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+                        Text("نویسه: ${textInput.length}  |  کلمه: $words  |  خط: ${if (textInput.isEmpty()) 0 else textInput.count { it == '\\n' } + 1}", color = MaterialTheme.colorScheme.onSurface)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(onClick = { textInput = textInput.replace(Regex("\\s+"), " ").trim() }, modifier = Modifier.weight(1f)) { Text("پاک‌سازی فاصله‌ها") }
+                            Button(onClick = { val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; clipboard.setPrimaryClip(android.content.ClipData.newPlainText("متن", textInput)) }, modifier = Modifier.weight(1f)) { Text("کپی متن") }
+                        }
+                    }
+                }
+            }
+        } else if (title == "مدیریت فایل‌ها" || title == "ابزارهای تصویری") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(if (title == "مدیریت فایل‌ها") "انتخاب فایل از دستگاه" else "انتخاب تصویر از دستگاه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Button(onClick = { filePicker.launch(if (title == "مدیریت فایل‌ها") arrayOf("*/*") else arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth()) { Text(if (title == "مدیریت فایل‌ها") "انتخاب فایل" else "انتخاب تصویر") }
+                        selectedFileName?.let { Text("انتخاب‌شده: $it", color = MaterialTheme.colorScheme.onSurface) }
+                        selectedImage?.let { bitmap -> Image(bitmap.asImageBitmap(), contentDescription = "پیش‌نمایش تصویر", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
+                        if (selectedUri != null) {
+                            Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(selectedUri), context.contentResolver.getType(Uri.parse(selectedUri))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن فایل") }
+                            Button(onClick = { val uri = Uri.parse(selectedUri); val share = Intent(Intent.ACTION_SEND).setType(context.contentResolver.getType(uri) ?: "*/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); context.startActivity(Intent.createChooser(share, "اشتراک‌گذاری فایل")) }, modifier = Modifier.fillMaxWidth()) { Text("اشتراک‌گذاری") }
                         }
                     }
                 }
