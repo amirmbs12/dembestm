@@ -1,6 +1,7 @@
 package com.damedast.app
 
 import android.os.Bundle
+import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -79,7 +80,7 @@ private val ToolItems = listOf(
     ToolItem("ابزارهای برنامه‌ریزی", "مدیریت کارها و زمان", "برنامه‌ریزی")
 )
 private data class ToolItem(val title: String, val description: String, val category: String)
-private data class PlannerTask(val title: String, val done: Boolean = false)
+private data class PlannerTask(val title: String, val done: Boolean = false, val time: String = "")
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -294,16 +295,17 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                 for (index in 0 until stored.length()) {
                     val item = stored.optJSONObject(index) ?: continue
                     val taskTitle = item.optString("title").trim()
-                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false)))
+                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false), item.optString("time", "")))
                 }
             }
         }
     }
     var newTask by rememberSaveable { mutableStateOf("") }
+    var newTaskTime by rememberSaveable { mutableStateOf("") }
     fun savePlannerTasks() {
         val array = JSONArray()
         plannerTasks.forEach { task ->
-            array.put(JSONObject().put("title", task.title).put("done", task.done))
+            array.put(JSONObject().put("title", task.title).put("done", task.done).put("time", task.time))
         }
         plannerPrefs.edit().putString("tasks", array.toString()).apply()
     }
@@ -400,10 +402,24 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                         )
                         Button(
                             onClick = {
+                                val now = java.util.Calendar.getInstance()
+                                TimePickerDialog(
+                                    context,
+                                    { _, hour, minute -> newTaskTime = String.format(java.util.Locale.US, "%02d:%02d", hour, minute) },
+                                    now.get(java.util.Calendar.HOUR_OF_DAY),
+                                    now.get(java.util.Calendar.MINUTE),
+                                    true
+                                ).show()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (newTaskTime.isBlank()) "انتخاب ساعت (اختیاری)" else "ساعت انتخاب‌شده: $newTaskTime") }
+                        Button(
+                            onClick = {
                                 val value = newTask.trim()
                                 if (value.isNotEmpty()) {
-                                    plannerTasks.add(PlannerTask(value))
+                                    plannerTasks.add(PlannerTask(value, time = newTaskTime))
                                     newTask = ""
+                                    newTaskTime = ""
                                     savePlannerTasks()
                                 }
                             },
@@ -430,11 +446,12 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                             savePlannerTasks()
                                         }
                                     )
-                                    Text(
-                                        task.title,
-                                        modifier = Modifier.weight(1f),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
+                                    Column(Modifier.weight(1f)) {
+                                        Text(task.title, color = MaterialTheme.colorScheme.onSurface)
+                                        if (task.time.isNotBlank()) {
+                                            Text("ساعت ${task.time}", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                                        }
+                                    }
                                     Text(
                                         "حذف",
                                         color = Accent,
