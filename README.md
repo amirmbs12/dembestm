@@ -9,6 +9,7 @@ DAMEDAST is being migrated from its previous PWA form into a native Android appl
 - Search filters the initial tool-category list.
 - Working text analyzer: counts characters, words, and lines.
 - Working percentage calculator with input validation.
+- Persistent task planner with add, complete, delete, and progress count.
 - Remaining category screens clearly identify features that are not implemented yet.
 - Persistent light/dark appearance selection during app use and recreation.
 - GitHub Actions debug-build workflow.
@@ -21,7 +22,7 @@ DAMEDAST is being migrated from its previous PWA form into a native Android appl
 - Preserve confirmed existing functionality during migration.
 
 ## Important status
-This branch is an Android foundation, not a feature-complete release. The previous PWA source, API definitions, and asset files are not present in the repository. The text analyzer and percentage calculator are implemented. Other displayed categories remain placeholders until the previous PWA source and requirements are available.
+This branch is an Android foundation, not a feature-complete release. The previous PWA source, API definitions, and asset files are not present in the repository. The text analyzer, percentage calculator, and local task planner are implemented. Other displayed categories remain placeholders until the previous PWA source and requirements are available.
 
 ## Build
 See [docs/BUILD.md](docs/BUILD.md). Use JDK 17 and Android SDK 35. The GitHub Actions workflow attempts a debug build on updates to this branch.
