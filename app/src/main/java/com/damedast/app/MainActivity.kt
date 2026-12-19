@@ -311,6 +311,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var selectedUri by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFileName by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedImage by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+    val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             selectedUri = uri.toString()
@@ -325,7 +326,6 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
             }
         }
     }
-    val context = LocalContext.current
     val plannerPrefs = remember { context.getSharedPreferences("damedast_planner", 0) }
     val plannerTasks = remember {
         mutableStateListOf<PlannerTask>().apply {
