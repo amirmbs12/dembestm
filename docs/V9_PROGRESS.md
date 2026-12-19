@@ -20,3 +20,8 @@
 
 ## Reminder behavior
 A task with a time is scheduled for its next upcoming occurrence. If the selected time has already passed today, its first reminder is scheduled for the next day. Android may delay inexact alarms under battery-saving restrictions. Notification permission must be allowed for reminders to appear.
+
+
+## Follow-up polish
+- Corrected the 24-hour time dial so midnight is displayed as 00, matching the stored HH:mm format.
+- Reminder notifications now open DAMEDAST when tapped and show expanded task text when available.
