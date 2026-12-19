@@ -688,7 +688,8 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
             val saved = backup.optJSONArray("saved_tools") ?: JSONArray()
             val savedSet = buildSet { for (i in 0 until saved.length()) add(saved.optString(i)) }
             settings.edit().putStringSet("saved_tools", savedSet).putBoolean("dark_mode", backup.optBoolean("dark_mode", false)).apply()
-            planner.edit().putString("tasks", (backup.optJSONArray("tasks") ?: JSONArray()).toString()).apply()\n            (context as? Activity)?.recreate()
+            planner.edit().putString("tasks", (backup.optJSONArray("tasks") ?: JSONArray()).toString()).apply()
+            (context as? Activity)?.recreate()
         }
     }
     Column(Modifier.fillMaxSize().padding(padding).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
