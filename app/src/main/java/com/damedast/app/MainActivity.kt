@@ -506,7 +506,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("محاسبه‌گر", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text("چهار عمل اصلی و میانگین چند عدد", color = Muted, fontSize = 12.sp)
+                        Text("چهار عمل اصلی", color = Muted, fontSize = 12.sp)
                         OutlinedTextField(value = amountInput, onValueChange = { amountInput = it; calculationResult = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عدد اول") })
                         OutlinedTextField(value = percentInput, onValueChange = { percentInput = it; calculationResult = null }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عدد دوم") })
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -528,7 +528,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                         Text("ابزارهای متن", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
                         OutlinedTextField(value = textInput, onValueChange = { textInput = it }, modifier = Modifier.fillMaxWidth().height(170.dp), placeholder = { Text("متن خود را وارد کن") }, minLines = 5)
                         val words = textInput.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-                        Text("نویسه: ${textInput.length}  |  کلمه: $words  |  خط: ${if (textInput.isEmpty()) 0 else textInput.count { it == '\\n' } + 1}", color = MaterialTheme.colorScheme.onSurface)
+                        Text("نویسه: ${textInput.length}  |  کلمه: $words  |  خط: ${if (textInput.isEmpty()) 0 else textInput.count { it == '\n' } + 1}", color = MaterialTheme.colorScheme.onSurface)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { textInput = textInput.replace(Regex("\\s+"), " ").trim() }, modifier = Modifier.weight(1f)) { Text("پاک‌سازی فاصله‌ها") }
                             Button(onClick = { val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager; clipboard.setPrimaryClip(android.content.ClipData.newPlainText("متن", textInput)) }, modifier = Modifier.weight(1f)) { Text("کپی متن") }
@@ -664,6 +664,32 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
 
 @Composable
 private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val settings = remember { context.getSharedPreferences("damedast_settings", 0) }
+    val planner = remember { context.getSharedPreferences("damedast_planner", 0) }
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) runCatching {
+            val saved = JSONArray().apply { (settings.getStringSet("saved_tools", emptySet()) ?: emptySet()).forEach { put(it) } }
+            val backup = JSONObject()
+                .put("format", "damedast-backup")
+                .put("version", 1)
+                .put("dark_mode", darkMode)
+                .put("saved_tools", saved)
+                .put("tasks", JSONArray(planner.getString("tasks", "[]") ?: "[]"))
+            context.contentResolver.openOutputStream(uri)?.use { it.write(backup.toString(2).toByteArray(Charsets.UTF_8)) }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) runCatching {
+            val raw = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } ?: error("empty")
+            val backup = JSONObject(raw)
+            require(backup.optString("format") == "damedast-backup")
+            val saved = backup.optJSONArray("saved_tools") ?: JSONArray()
+            val savedSet = buildSet { for (i in 0 until saved.length()) add(saved.optString(i)) }
+            settings.edit().putStringSet("saved_tools", savedSet).putBoolean("dark_mode", backup.optBoolean("dark_mode", false)).apply()
+            planner.edit().putString("tasks", (backup.optJSONArray("tasks") ?: JSONArray()).toString()).apply()
+        }
+    }
     Column(Modifier.fillMaxSize().padding(padding).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("حساب کاربری", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
@@ -674,6 +700,14 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
                     Text("حساب مهمان", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
                     Text("ورود و همگام‌سازی هنوز فعال نشده است", color = Muted, fontSize = 11.sp)
                 }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("پشتیبان‌گیری روی دستگاه", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
+                Text("از فهرست کارها، ابزارهای ذخیره‌شده و تنظیمات یک فایل پشتیبان بساز یا آن را بازیابی کن.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                Button(onClick = { exportBackup.launch("damedast-backup.json") }, modifier = Modifier.fillMaxWidth()) { Text("ساخت فایل پشتیبان") }
+                androidx.compose.material3.OutlinedButton(onClick = { importBackup.launch(arrayOf("application/json", "text/*")) }, modifier = Modifier.fillMaxWidth()) { Text("بازیابی فایل پشتیبان") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
