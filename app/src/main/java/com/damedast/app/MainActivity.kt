@@ -1,6 +1,9 @@
 package com.damedast.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -28,6 +31,7 @@ import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
@@ -44,6 +48,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -80,12 +85,16 @@ private val ToolItems = listOf(
     ToolItem("ابزارهای برنامه‌ریزی", "مدیریت کارها و زمان", "برنامه‌ریزی")
 )
 private data class ToolItem(val title: String, val description: String, val category: String)
-private data class PlannerTask(val title: String, val done: Boolean = false, val time: String = "")
+private data class PlannerTask(val title: String, val done: Boolean = false, val time: String = "", val id: Long = System.currentTimeMillis())
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        ReminderScheduler.createChannel(this)
         setContent { DamedastApp() }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 901)
+        }
     }
 }
 
@@ -201,11 +210,11 @@ private fun HomeScreen(
                 Column(Modifier.padding(22.dp)) {
                     Text("DAMEDAST", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
-                    Text("نسخه اندروید ۸", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("نسخه اندروید ۹", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
                     Text("ساختار بومی اندروید با رابط فارسی و راست‌چین", color = Color(0xFFD4E0E5), fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    Text("8.0.0", color = Color(0xFF8DD3D8), fontSize = 12.sp)
+                    Text("9.0.0", color = Color(0xFF8DD3D8), fontSize = 12.sp)
                 }
             }
         }
@@ -295,19 +304,55 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                 for (index in 0 until stored.length()) {
                     val item = stored.optJSONObject(index) ?: continue
                     val taskTitle = item.optString("title").trim()
-                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false), item.optString("time", "")))
+                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false), item.optString("time", ""), item.optLong("id", (taskTitle + index).hashCode().toLong())))
                 }
             }
         }
     }
     var newTask by rememberSaveable { mutableStateOf("") }
     var newTaskTime by rememberSaveable { mutableStateOf("") }
+    var editingTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var editingTitle by rememberSaveable { mutableStateOf("") }
+    var editingTime by rememberSaveable { mutableStateOf("") }
     fun savePlannerTasks() {
         val array = JSONArray()
         plannerTasks.forEach { task ->
-            array.put(JSONObject().put("title", task.title).put("done", task.done).put("time", task.time))
+            array.put(JSONObject().put("id", task.id).put("title", task.title).put("done", task.done).put("time", task.time))
         }
         plannerPrefs.edit().putString("tasks", array.toString()).apply()
+    }
+
+    if (editingTaskId != null) {
+        AlertDialog(
+            onDismissRequest = { editingTaskId = null },
+            title = { Text("ویرایش کار") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(value = editingTitle, onValueChange = { editingTitle = it }, label = { Text("عنوان کار") }, singleLine = true)
+                    Button(onClick = {
+                        val parts = editingTime.split(":")
+                        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 9
+                        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
+                        TimePickerDialog(context, { _, h, m -> editingTime = String.format(java.util.Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
+                    }) { Text(if (editingTime.isBlank()) "انتخاب ساعت" else "ساعت: $editingTime") }
+                    TextButton(onClick = { editingTime = "" }) { Text("حذف ساعت") }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val index = plannerTasks.indexOfFirst { it.id == editingTaskId }
+                    if (index >= 0 && editingTitle.isNotBlank()) {
+                        val updated = plannerTasks[index].copy(title = editingTitle.trim(), time = editingTime)
+                        plannerTasks[index] = updated
+                        if (updated.done || updated.time.isBlank()) ReminderScheduler.cancel(context, updated.id)
+                        else ReminderScheduler.schedule(context, updated.id, updated.title, updated.time)
+                        savePlannerTasks()
+                    }
+                    editingTaskId = null
+                }) { Text("ذخیره") }
+            },
+            dismissButton = { TextButton(onClick = { editingTaskId = null }) { Text("انصراف") } }
+        )
     }
 
     LazyColumn(
@@ -417,7 +462,9 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                             onClick = {
                                 val value = newTask.trim()
                                 if (value.isNotEmpty()) {
-                                    plannerTasks.add(PlannerTask(value, time = newTaskTime))
+                                    val created = PlannerTask(value, time = newTaskTime)
+                                    plannerTasks.add(created)
+                                    if (created.time.isNotBlank()) ReminderScheduler.schedule(context, created.id, created.title, created.time)
                                     newTask = ""
                                     newTaskTime = ""
                                     savePlannerTasks()
@@ -434,7 +481,8 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
-                            plannerTasks.forEachIndexed { index, task ->
+                            plannerTasks.sortedWith(compareBy<PlannerTask> { if (it.time.isBlank()) "99:99" else it.time }.thenBy { it.title }).forEach { task ->
+                                val index = plannerTasks.indexOfFirst { it.id == task.id }
                                 Row(
                                     Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
@@ -443,6 +491,8 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                         checked = task.done,
                                         onCheckedChange = { checked ->
                                             plannerTasks[index] = task.copy(done = checked)
+                                            if (checked) ReminderScheduler.cancel(context, task.id)
+                                            else if (task.time.isNotBlank()) ReminderScheduler.schedule(context, task.id, task.title, task.time)
                                             savePlannerTasks()
                                         }
                                     )
@@ -453,9 +503,19 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                         }
                                     }
                                     Text(
-                                        "حذف",
+                                        "ویرایش",
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.clickable {
+                                            editingTaskId = task.id
+                                            editingTitle = task.title
+                                            editingTime = task.time
+                                        }.padding(7.dp)
+                                    )
+                                    Text(
+                                        "حذف", 
                                         color = Accent,
                                         modifier = Modifier.clickable {
+                                            ReminderScheduler.cancel(context, task.id)
                                             plannerTasks.removeAt(index)
                                             savePlannerTasks()
                                         }.padding(8.dp)
@@ -514,6 +574,6 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
                 }
             }
         }
-        Text("DAMEDAST Android · 8.0.0", color = Muted, fontSize = 11.sp)
+        Text("DAMEDAST Android · 9.0.0", color = Muted, fontSize = 11.sp)
     }
 }
