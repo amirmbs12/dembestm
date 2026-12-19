@@ -89,6 +89,17 @@ class PlannerReminderReceiver : BroadcastReceiver() {
             .setSmallIcon(android.R.drawable.ic_dialog_info)
             .setContentTitle("یادآوری دم‌دست")
             .setContentText(title)
+            .setStyle(Notification.BigTextStyle().bigText(title))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    intent.getLongExtra("task_id", 0L).hashCode(),
+                    Intent(context, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
             .setAutoCancel(true)
             .build()
         manager.notify((intent.getLongExtra("task_id", 0L)).hashCode(), notification)
