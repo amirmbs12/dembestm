@@ -9,13 +9,18 @@ import android.provider.OpenableColumns
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
-import android.app.TimePickerDialog
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -352,6 +357,8 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var editingTaskId by rememberSaveable { mutableStateOf<Long?>(null) }
     var editingTitle by rememberSaveable { mutableStateOf("") }
     var editingTime by rememberSaveable { mutableStateOf("") }
+    var showNewTimeDial by rememberSaveable { mutableStateOf(false) }
+    var showEditTimeDial by rememberSaveable { mutableStateOf(false) }
     fun savePlannerTasks() {
         val array = JSONArray()
         plannerTasks.forEach { task ->
@@ -367,12 +374,9 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedTextField(value = editingTitle, onValueChange = { editingTitle = it }, label = { Text("عنوان کار") }, singleLine = true)
-                    Button(onClick = {
-                        val parts = editingTime.split(":")
-                        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 9
-                        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
-                        TimePickerDialog(context, { _, h, m -> editingTime = String.format(java.util.Locale.US, "%02d:%02d", h, m) }, hour, minute, true).show()
-                    }) { Text(if (editingTime.isBlank()) "انتخاب ساعت" else "ساعت: $editingTime") }
+                    Button(onClick = { showEditTimeDial = true }) {
+                        Text(if (editingTime.isBlank()) "انتخاب ساعت" else "ساعت: $editingTime")
+                    }
                     TextButton(onClick = { editingTime = "" }) { Text("حذف ساعت") }
                 }
             },
@@ -390,6 +394,21 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                 }) { Text("ذخیره") }
             },
             dismissButton = { TextButton(onClick = { editingTaskId = null }) { Text("انصراف") } }
+        )
+    }
+
+    if (showEditTimeDial) {
+        TimeDialDialog(
+            initialTime = editingTime,
+            onDismiss = { showEditTimeDial = false },
+            onConfirm = { editingTime = it; showEditTimeDial = false }
+        )
+    }
+    if (showNewTimeDial) {
+        TimeDialDialog(
+            initialTime = newTaskTime,
+            onDismiss = { showNewTimeDial = false },
+            onConfirm = { newTaskTime = it; showNewTimeDial = false }
         )
     }
 
@@ -566,16 +585,7 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                             label = { Text("عنوان کار جدید") }
                         )
                         Button(
-                            onClick = {
-                                val now = java.util.Calendar.getInstance()
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute -> newTaskTime = String.format(java.util.Locale.US, "%02d:%02d", hour, minute) },
-                                    now.get(java.util.Calendar.HOUR_OF_DAY),
-                                    now.get(java.util.Calendar.MINUTE),
-                                    true
-                                ).show()
-                            },
+                            onClick = { showNewTimeDial = true },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text(if (newTaskTime.isBlank()) "انتخاب ساعت (اختیاری)" else "ساعت انتخاب‌شده: $newTaskTime") }
                         Button(
@@ -659,6 +669,115 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+private fun TimeDialDialog(
+    initialTime: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val parts = initialTime.split(":")
+    var selectedHour by rememberSaveable(initialTime) {
+        mutableIntStateOf(parts.getOrNull(0)?.toIntOrNull()?.takeIf { it in 0..23 } ?: 12)
+    }
+    var selectedMinute by rememberSaveable(initialTime) {
+        mutableIntStateOf(parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0..59 } ?: 0)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انتخاب زمان") },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().height(440.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text("ساعت", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                CircularNumberDial(
+                    values = (12..23).toList() + listOf(0) + (1..11).toList(),
+                    selected = selectedHour,
+                    formatter = { if (it == 0) "24" else it.toString() },
+                    label = "ساعت",
+                    onSelect = { selectedHour = it }
+                )
+                Text("دقیقه", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+                CircularNumberDial(
+                    values = (0..59).toList(),
+                    selected = selectedMinute,
+                    formatter = { it.toString().padStart(2, '0') },
+                    label = "دقیقه",
+                    onSelect = { selectedMinute = it }
+                )
+                Text(
+                    "زمان انتخاب‌شده: %02d:%02d".format(java.util.Locale.US, selectedHour, selectedMinute),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onConfirm("%02d:%02d".format(java.util.Locale.US, selectedHour, selectedMinute))
+            }) { Text("تأیید") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+@Composable
+private fun CircularNumberDial(
+    values: List<Int>,
+    selected: Int,
+    formatter: (Int) -> String,
+    label: String,
+    onSelect: (Int) -> Unit
+) {
+    val dialSize = 252.dp
+    val center = 126f
+    val radius = 105f
+    Box(Modifier.size(dialSize), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(216.dp).background(
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                CircleShape
+            )
+        )
+        values.forEachIndexed { index, value ->
+            val angle = (2.0 * Math.PI * index / values.size) - Math.PI / 2.0
+            val x = center + radius * kotlin.math.cos(angle).toFloat() - 13f
+            val y = center + radius * kotlin.math.sin(angle).toFloat() - 13f
+            val isSelected = value == selected
+            Box(
+                Modifier.offset(x.dp, y.dp).size(26.dp)
+                    .background(
+                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                        CircleShape
+                    )
+                    .clickable { onSelect(value) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    formatter(value),
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    fontSize = if (values.size > 24) 7.sp else 10.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, color = Muted, fontSize = 10.sp)
+            Text(
+                formatter(selected),
+                color = MaterialTheme.colorScheme.primary,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold
+            )
         }
     }
 }
