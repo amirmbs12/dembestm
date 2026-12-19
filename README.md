@@ -1,31 +1,35 @@
-# DAMEDAST — Android v8
+# DAMEDAST — Android v9
 
-DAMEDAST is being migrated from its previous PWA form into a native Android application.
+DAMEDAST is a Persian-first native Android utility app built with Kotlin and Jetpack Compose.
 
-## Current implementation
-- Native Android entry point using Kotlin and Jetpack Compose.
-- Persian-first interface with explicit RTL layout direction.
-- Home, Tools, Saved, and Account sections.
-- Search filters the initial tool-category list.
-- Working text analyzer: counts characters, words, and lines.
-- Working percentage calculator with input validation.
-- Persistent task planner with add, complete, delete, and progress count.
-- Remaining category screens clearly identify features that are not implemented yet.
-- Persistent light/dark appearance selection during app use and recreation.
-- GitHub Actions debug-build workflow.
+## Working in this branch
+- Persian RTL interface with light and dark themes.
+- Home, tools, saved tools, and account sections.
+- Search across tool categories and save favorite categories.
+- Text utility: live character, word, and line counts; whitespace cleanup; copy to clipboard.
+- Percentage calculator and four basic arithmetic operations with division-by-zero validation.
+- Unit converter for length, mass, and temperature.
+- Local task planner: add, edit, complete, delete, sort by time, and schedule reminders.
+- Planner reminder restoration when opening the app and after device reboot.
+- File picker: select, open, and share a document from the device.
+- Image picker with local image preview.
+- Local JSON backup and restore for planner tasks, saved categories, and appearance preference.
+- Android 13+ notification permission request and notification channel.
 
-## Design constraints
+## Design
 - No purple palette.
-- No emoji in the interface.
-- Persian-first, right-to-left layouts.
-- Clear typography, restrained surfaces, and accessible touch targets.
-- Preserve confirmed existing functionality during migration.
+- No decorative emoji in the interface.
+- Persian-first and right-to-left.
+- Local-first behavior; no account or cloud service is implied.
 
-## Important status
-This branch is an Android foundation, not a feature-complete release. The previous PWA source, API definitions, and asset files are not present in the repository. The text analyzer, percentage calculator, and local task planner are implemented. Other displayed categories remain placeholders until the previous PWA source and requirements are available.
+## Limitations
+- Reminder delivery is subject to Android notification permission and power-management behavior. The current scheduler uses setAndAllowWhileIdle; it is not an exact-alarm guarantee.
+- The current backup is a user-managed local JSON file, not cloud synchronization.
+- Account sign-in, cloud backup, PRO subscriptions, server APIs, and payment are not implemented.
+- Calendar-based and recurring daily/weekly tasks are not implemented yet.
+- The original PWA source is not present in this repository. Therefore the original PWA feature set cannot yet be fully audited or claimed as migrated.
+- The image section currently selects and previews images; it does not yet include advanced editing, filters, or compression.
+- Final device QA and a signed release APK/AAB are still required.
 
 ## Build
-See [docs/BUILD.md](docs/BUILD.md). Use JDK 17 and Android SDK 35. The GitHub Actions workflow attempts a debug build on updates to this branch.
-
-## Next migration requirement
-Provide the old PWA source or its repository/branch. Each existing screen, tool, API, and stored-data flow can then be audited and migrated without guessing or dropping functionality.
+GitHub Actions builds a debug APK for this branch. Open the Actions run and download the damedast-v9-debug-apk artifact after a successful run.
