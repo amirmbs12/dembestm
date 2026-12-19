@@ -304,7 +304,13 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                 for (index in 0 until stored.length()) {
                     val item = stored.optJSONObject(index) ?: continue
                     val taskTitle = item.optString("title").trim()
-                    if (taskTitle.isNotEmpty()) add(PlannerTask(taskTitle, item.optBoolean("done", false), item.optString("time", ""), item.optLong("id", (taskTitle + index).hashCode().toLong())))
+                    if (taskTitle.isNotEmpty()) {
+                        val restored = PlannerTask(taskTitle, item.optBoolean("done", false), item.optString("time", ""), item.optLong("id", (taskTitle + index).hashCode().toLong()))
+                        add(restored)
+                        if (!restored.done && restored.time.isNotBlank()) {
+                            ReminderScheduler.schedule(context, restored.id, restored.title, restored.time)
+                        }
+                    }
                 }
             }
         }
