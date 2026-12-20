@@ -103,6 +103,7 @@ private val ToolItems = listOf(
     ToolItem("ذخیره فایل", "نگهداری فایل‌های شخصی با عنوان دلخواه", "فایل و ذخیره‌سازی"),
     ToolItem("ابزارهای متنی", "ساخت و پردازش متن", "متن و نوشتار"),
     ToolItem("ابزارهای تصویری", "انتخاب و پیش‌نمایش تصویر", "تصویر و رسانه"),
+    ToolItem("ماشین حساب", "محاسبات چهار عمل اصلی و عبارت‌های ریاضی", "محاسبه"),
     ToolItem("ابزارهای محاسباتی", "محاسبات و تبدیل واحدها", "محاسبه"),
     ToolItem("ابزارهای برنامه‌ریزی", "مدیریت کارها و زمان", "برنامه‌ریزی")
 )
@@ -576,6 +577,8 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     }
                 }
             }
+        } else if (title == "ماشین حساب") {
+            item { CalculatorPanel() }
         } else if (title == "ابزارهای محاسباتی") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
