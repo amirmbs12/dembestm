@@ -1,6 +1,8 @@
 package com.damedast.app
 
 import android.net.Uri
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -111,6 +113,14 @@ fun SavedFilesPanel() {
                         Text(item.name, style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                         Text(String.format(java.util.Locale.US, "%.1f KB · %s", item.size / 1024.0, item.mime), style = androidx.compose.material3.MaterialTheme.typography.bodySmall)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = {
+                                val file = directory.listFiles()?.firstOrNull { it.name.startsWith(item.id) }
+                                if (file != null) runCatching {
+                                    val contentUri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    val view = Intent(Intent.ACTION_VIEW).setDataAndType(contentUri, item.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(view)
+                                }.onFailure { message = "برنامه‌ای برای بازکردن این نوع فایل پیدا نشد." }
+                            }) { Text("باز کردن") }
                             TextButton(onClick = {
                                 directory.listFiles()?.firstOrNull { it.name.startsWith(item.id) }?.delete()
                                 saved.removeAll { it.id == item.id }
