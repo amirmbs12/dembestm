@@ -100,6 +100,7 @@ private val ToolItems = listOf(
     ToolItem("اسکن QR کد", "خواندن کدهای QR با دوربین", "QR و کدها"),
     ToolItem("ساخت QR کد", "تبدیل متن و لینک به QR کد", "QR و کدها"),
     ToolItem("مدیریت فایل‌ها", "انتخاب، مشاهده و اشتراک فایل", "فایل و ذخیره‌سازی"),
+    ToolItem("ذخیره فایل", "نگهداری فایل‌های شخصی با عنوان دلخواه", "فایل و ذخیره‌سازی"),
     ToolItem("ابزارهای متنی", "ساخت و پردازش متن", "متن و نوشتار"),
     ToolItem("ابزارهای تصویری", "انتخاب و پیش‌نمایش تصویر", "تصویر و رسانه"),
     ToolItem("ابزارهای محاسباتی", "محاسبات و تبدیل واحدها", "محاسبه"),
@@ -671,6 +672,8 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     }
                 }
             }
+        } else if (title == "ذخیره فایل") {
+            item { SavedFilesPanel() }
         } else if (title == "ابزارهای برنامه‌ریزی") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -711,45 +714,43 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
                             )
+                            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                Text("انجام", color = Muted, fontSize = 11.sp)
+                                Text("عنوان کار", color = Muted, fontSize = 11.sp)
+                                Text("ساعت", color = Muted, fontSize = 11.sp)
+                                Text("عملیات", color = Muted, fontSize = 11.sp)
+                            }
                             plannerTasks.sortedWith(compareBy<PlannerTask> { if (it.time.isBlank()) "99:99" else it.time }.thenBy { it.title }).forEach { task ->
                                 val index = plannerTasks.indexOfFirst { it.id == task.id }
-                                Row(
-                                    Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = task.done,
-                                        onCheckedChange = { checked ->
-                                            plannerTasks[index] = task.copy(done = checked)
-                                            if (checked) ReminderScheduler.cancel(context, task.id)
-                                            else if (task.time.isNotBlank()) ReminderScheduler.schedule(context, task.id, task.title, task.time)
+                                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Checkbox(checked = task.done, onCheckedChange = { checked ->
+                                        plannerTasks[index] = task.copy(done = checked)
+                                        if (checked) ReminderScheduler.cancel(context, task.id)
+                                        else if (task.time.isNotBlank()) ReminderScheduler.schedule(context, task.id, task.title, task.time)
+                                        savePlannerTasks()
+                                    })
+                                    Column(Modifier.weight(1.7f)) {
+                                        OutlinedTextField(value = task.title, onValueChange = { typed ->
+                                            plannerTasks[index] = task.copy(title = typed)
+                                            if (!task.done && task.time.isNotBlank()) ReminderScheduler.schedule(context, task.id, typed, task.time)
                                             savePlannerTasks()
-                                        }
-                                    )
-                                    Column(Modifier.weight(1f)) {
-                                        Text(task.title, color = MaterialTheme.colorScheme.onSurface)
-                                        if (task.time.isNotBlank()) {
-                                            Text("ساعت ${task.time}", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
-                                        }
+                                        }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان") })
                                     }
-                                    Text(
-                                        "ویرایش",
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.clickable {
+                                    Column(Modifier.weight(0.8f)) {
+                                        Text(task.time.ifBlank { "—" }, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                                    }
+                                    Column {
+                                        Text("ویرایش", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
                                             editingTaskId = task.id
                                             editingTitle = task.title
                                             editingTime = task.time
-                                        }.padding(7.dp)
-                                    )
-                                    Text(
-                                        "حذف", 
-                                        color = Accent,
-                                        modifier = Modifier.clickable {
+                                        }.padding(5.dp))
+                                        Text("حذف", color = Accent, modifier = Modifier.clickable {
                                             ReminderScheduler.cancel(context, task.id)
                                             plannerTasks.removeAt(index)
                                             savePlannerTasks()
-                                        }.padding(8.dp)
-                                    )
+                                        }.padding(5.dp))
+                                    }
                                 }
                                 HorizontalDivider(color = Muted.copy(alpha = 0.15f))
                             }
