@@ -45,7 +45,7 @@ Add a dedicated screen named "ذخیره فایل":
 - Complete device testing, accessibility checks, and regression testing.
 - Prepare a signed release APK/AAB (the current CI artifact is a debug build).
 - Publish a public GitHub Release with a direct APK download asset and clear installation notes.
-- Use a plain download label such as "دانلود نسخه اندروید DAMEDAST"; do not include ChatGPT branding in the download label or URL.
+- Use a plain download label such as "دانلود نسخه اندروید DAMEDAST" and keep the download URL free of unrelated branding.
 
 ## Planning notes
 - These are planned items, not claims that the features are already implemented.
