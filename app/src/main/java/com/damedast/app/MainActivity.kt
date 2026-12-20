@@ -737,7 +737,21 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                         }, modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("عنوان") })
                                     }
                                     Column(Modifier.weight(0.8f)) {
-                                        Text(task.time.ifBlank { "—" }, color = MaterialTheme.colorScheme.primary, fontSize = 12.sp)
+                                        OutlinedTextField(
+                                            value = task.time,
+                                            onValueChange = { typedTime ->
+                                                if (typedTime.length <= 5 && typedTime.all { it.isDigit() || it == ':' }) {
+                                                    plannerTasks[index] = task.copy(time = typedTime)
+                                                    val valid = Regex("^([01]?[0-9]|2[0-3]):[0-5][0-9]$").matches(typedTime)
+                                                    if (!task.done && valid) ReminderScheduler.schedule(context, task.id, task.title, typedTime)
+                                                    else ReminderScheduler.cancel(context, task.id)
+                                                    savePlannerTasks()
+                                                }
+                                            },
+                                            modifier = Modifier.width(92.dp),
+                                            singleLine = true,
+                                            placeholder = { Text("HH:mm") }
+                                        )
                                     }
                                     Column {
                                         Text("ویرایش", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
