@@ -4,7 +4,7 @@ on:
   push:
     branches: [damedast-v9]
   pull_request:
-    branches: [damedast-v8]
+    branches: [damedast-v9]
   workflow_dispatch:
 
 permissions:
