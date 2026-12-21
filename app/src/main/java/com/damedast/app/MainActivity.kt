@@ -932,16 +932,7 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
     Column(Modifier.fillMaxSize().padding(padding).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("حساب کاربری", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         ProSubscriptionCard()
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
-            Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = Accent, modifier = Modifier.size(36.dp))
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("حساب مهمان", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
-                    Text("ورود و همگام‌سازی هنوز فعال نشده است", color = Muted, fontSize = 11.sp)
-                }
-            }
-        }
+        AccountLoginPanel()
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("پشتیبان‌گیری روی دستگاه", color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.SemiBold)
