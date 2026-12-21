@@ -28,7 +28,7 @@ DAMEDAST is a Persian-first native Android utility app built with Kotlin and Jet
 - Reminder delivery is subject to Android notification permission and power-management behavior. The current scheduler uses setAndAllowWhileIdle; it is not an exact-alarm guarantee.
 - Saved files remain in private app storage while the app stays installed; uninstalling the app removes them.
 - The current backup is a user-managed local JSON file, not cloud synchronization.
-- Account sign-in, cloud backup, PRO subscriptions, server APIs, and payment are not implemented.
+- The account screen includes a DAMEDAST PRO plan selector with weekly, monthly, quarterly, and yearly prices. Payment, entitlement verification, account sign-in, cloud backup, and server APIs are not implemented yet.
 - Calendar-based and recurring daily/weekly tasks are not implemented yet.
 - The original PWA source is not present in this repository. Therefore the original PWA feature set cannot yet be fully audited or claimed as migrated.
 - The image section currently selects and previews images; it does not yet include advanced editing, filters, or compression.
