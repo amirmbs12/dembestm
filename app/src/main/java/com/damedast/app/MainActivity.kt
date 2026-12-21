@@ -931,6 +931,7 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
     }
     Column(Modifier.fillMaxSize().padding(padding).padding(22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Text("حساب کاربری", color = MaterialTheme.colorScheme.onSurface, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        ProSubscriptionCard()
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
             Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = Accent, modifier = Modifier.size(36.dp))
