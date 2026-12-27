@@ -1,30 +1,30 @@
-# DAMEDAST v8 — Implementation Status
+# DAMEDAST v10 — Implementation Status
 
-## Implemented in this branch
-- Native Android application module using Kotlin and Jetpack Compose.
-- Persian RTL layout.
-- Home, tool directory, saved items, and account/settings screens.
-- Search across the current category directory.
-- Saved category preferences persisted locally.
-- Light/dark mode preference persisted locally.
-- Android CI workflow that builds a debug APK and uploads it as an artifact.
+## Implemented
+- Native Android Kotlin/Jetpack Compose application.
+- Persian RTL interface, light/dark theme, home/tools/saved/account sections, tool search and favorites.
+- QR scanning through Google Play Services and QR generation with PNG export.
+- Text counter and whitespace cleanup.
+- Basic calculator, percentage calculator, and length/mass/temperature converter.
+- Local task planner with editable task/time fields, reminders, sorting, and reboot restoration.
+- File picker, private Saved Files, and local JSON backup/restore.
+- In-app PDF page viewer with previous/next navigation.
+- Image compression to a new JPEG copy (long edge capped at 1600 px, 80% quality).
+- Android 16 target API (36), versionName 10.0.0, versionCode 1000.
+- CI workflow for debug APK build.
 
-## Not implemented yet
-- Actual utility implementations from the previous PWA.
-- Authentication, profile service, and cloud synchronization.
-- PRO purchase/subscription and payment verification.
-- Server/API integration.
-- Import/export and migration of previous user data.
-- Release signing, Play Store packaging, and production QA.
+## Not implemented / still required
+- PRO purchase, payment processing, subscription verification, and entitlement enforcement.
+- Sign-in, cloud sync, and server APIs.
+- Calendar-based recurring tasks.
+- PDF editing/merging and image cropping/advanced editing.
+- Full migration parity with the original PWA (its source is not in this repository).
+- Remote in-app forced-update mechanism in old v8/v9 builds.
+- Device QA across supported Android versions, accessibility checks, and signed release AAB/APK.
+- Play Console review and policy verification.
 
-## Required input for feature parity
-The previous PWA source tree, including its package/config files, assets, and any API contract or backend repository. Until those are available, the app must not claim that placeholder categories are working tools.
-
-## Delivery stages
-1. Foundation: native project and navigable UI.
-2. Feature migration: map each previous PWA feature to a native screen/service.
-3. Integration: authentication, backend, subscriptions, and data migration where applicable.
-4. Validation: build, device testing, accessibility, offline/error states, and regression tests.
-5. Release: signing configuration, versioning, store assets, and final APK/AAB.
-
-A CI artifact is a development APK, not a production release.
+## Release notes
+- v8 used versionCode 800.
+- v9 accidentally reset versionCode to 1; v10 uses 1000 so it can upgrade either earlier build.
+- Google Play app updates submitted from 31 August 2026 must target Android 16 / API 36 or higher.
+- GitHub Actions artifact is a debug APK for testing, not a signed production release.
