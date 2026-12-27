@@ -1,38 +1,28 @@
-# DAMEDAST — Android v9
+# DAMEDAST — Android v10
 
 DAMEDAST is a Persian-first native Android utility app built with Kotlin and Jetpack Compose.
 
-## Working in this branch
-- Persian RTL interface with light and dark themes.
-- Home, tools, saved tools, and account sections.
-- Search across tool categories and save favorite categories.
-- Text utility: live character, word, and line counts; whitespace cleanup; copy to clipboard.
-- Percentage calculator and four basic arithmetic operations with division-by-zero validation.
-- Unit converter for length, mass, and temperature.
-- Local task planner: editable table for task titles and HH:mm times; add, edit, complete, delete, sort by time, and schedule reminders.
-- Planner reminder restoration when opening the app and after device reboot.
-- File picker: select, open, and share a document from the device.
-- Saved Files section: copy photos, videos, and documents into private app storage with a custom title; list and delete saved items.
-- Custom DAMEDAST launcher mark; no ChatGPT branding in the download label.
-- Image picker with local image preview.
-- Local JSON backup and restore for planner tasks, saved categories, and appearance preference.
-- Android 13+ notification permission request and notification channel.
+## v10 updates
+- In-app PDF viewer with page navigation, using Android PdfRenderer.
+- Image compression: creates a JPEG copy, limits the long edge to 1600 px, and saves at 80% quality in Pictures/DAMEDAST.
+- Keeps the existing QR scanner and QR generator, text tools, calculator, unit converter, planner and reminders, private saved files, file picker, local backup/restore, favorites, and light/dark appearance.
+- Version name 10.0.0 and Play versionCode 1000, greater than the v8 code 800 and the incorrect v9 code 1.
+- Targets Android 16 (API 36) to meet the Google Play app-update target API requirement effective 31 August 2026.
 
 ## Design
-- No purple palette.
-- No decorative emoji in the interface.
 - Persian-first and right-to-left.
+- No purple palette or decorative emoji.
 - Local-first behavior; no account or cloud service is implied.
 
-## Limitations
-- Reminder delivery is subject to Android notification permission and power-management behavior. The current scheduler uses setAndAllowWhileIdle; it is not an exact-alarm guarantee.
-- Saved files remain in private app storage while the app stays installed; uninstalling the app removes them.
-- The current backup is a user-managed local JSON file, not cloud synchronization.
-- The account screen includes a DAMEDAST PRO plan selector with weekly, monthly, quarterly, and yearly prices. Payment, entitlement verification, account sign-in, cloud backup, and server APIs are not implemented yet.
-- Calendar-based and recurring daily/weekly tasks are not implemented yet.
-- The original PWA source is not present in this repository. Therefore the original PWA feature set cannot yet be fully audited or claimed as migrated.
-- The image section currently selects and previews images; it does not yet include advanced editing, filters, or compression.
-- Final device QA and a signed release APK/AAB are still required.
+## Important limitations
+- The PRO screen is not a completed billing system. Purchase flow, subscription verification, and entitlement enforcement still need to be implemented and tested.
+- Account sign-in and cloud backup/server APIs are not implemented.
+- Calendar-based recurring tasks are not implemented.
+- The PDF viewer currently displays one page at a time; it does not edit or merge PDFs.
+- Image compression creates a new JPEG copy; it does not overwrite the original.
+- The original PWA source is not present in this repository, so full PWA feature parity cannot be audited.
+- No remote forced-update checker exists in v8 or v9. A new v10 build cannot make already-installed older APKs display a new in-app message retroactively. Publishing v10 with a higher versionCode lets Google Play offer the normal app update.
+- Final device QA, Play Console validation, and a signed release AAB/APK are still required. CI output is a debug APK for testing, not a production release.
 
 ## Build
-GitHub Actions builds a debug APK for this branch. After a successful run, use the download label: «دانلود نسخه اندروید DAMEDAST» (debug build for testing, not a signed production release).
+GitHub Actions builds a debug APK for this branch. Download artifact: `damedast-v10-debug-apk`.
