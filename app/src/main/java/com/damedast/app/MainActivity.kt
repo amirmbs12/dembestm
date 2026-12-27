@@ -3,8 +3,10 @@ package com.damedast.app
 import android.os.Bundle
 import android.app.Activity
 import android.content.Intent
+import android.content.Context
 import android.net.Uri
 import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
 import android.provider.OpenableColumns
 import android.Manifest
 import android.content.pm.PackageManager
@@ -101,6 +103,7 @@ private val ToolItems = listOf(
     ToolItem("ساخت QR کد", "تبدیل متن و لینک به QR کد", "QR و کدها"),
     ToolItem("مدیریت فایل‌ها", "انتخاب، مشاهده و اشتراک فایل", "فایل و ذخیره‌سازی"),
     ToolItem("ذخیره فایل", "نگهداری فایل‌های شخصی با عنوان دلخواه", "فایل و ذخیره‌سازی"),
+    ToolItem("نمایش PDF", "مشاهده صفحات فایل PDF در خود برنامه", "PDF و اسناد"),
     ToolItem("ابزارهای متنی", "ساخت و پردازش متن", "متن و نوشتار"),
     ToolItem("ابزارهای تصویری", "انتخاب و پیش‌نمایش تصویر", "تصویر و رسانه"),
     ToolItem("ماشین حساب", "محاسبات چهار عمل اصلی و عبارت‌های ریاضی", "محاسبه"),
@@ -109,6 +112,77 @@ private val ToolItems = listOf(
 )
 private data class ToolItem(val title: String, val description: String, val category: String)
 private data class PlannerTask(val title: String, val done: Boolean = false, val time: String = "", val id: Long = System.currentTimeMillis())
+private data class PdfPagePreview(val bitmap: android.graphics.Bitmap, val pageCount: Int)
+
+private fun renderPdfPreview(context: Context, uri: Uri, pageIndex: Int): PdfPagePreview? {
+    val descriptor = context.contentResolver.openFileDescriptor(uri, "r") ?: return null
+    return descriptor.use { file ->
+        PdfRenderer(file).use { renderer ->
+            if (renderer.pageCount <= 0) {
+                null
+            } else {
+                val safeIndex = pageIndex.coerceIn(0, renderer.pageCount - 1)
+                renderer.openPage(safeIndex).use { page ->
+                    val scale = minOf(1.5f, 1600f / maxOf(page.width, page.height).toFloat())
+                    val width = (page.width * scale).toInt().coerceAtLeast(1)
+                    val height = (page.height * scale).toInt().coerceAtLeast(1)
+                    val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                    page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    PdfPagePreview(bitmap, renderer.pageCount)
+                }
+            }
+        }
+    }
+}
+
+private fun saveCompressedImage(context: Context, source: android.graphics.Bitmap): Boolean {
+    val maxEdge = 1600
+    val scale = minOf(1f, maxEdge.toFloat() / maxOf(source.width, source.height).toFloat())
+    val outputBitmap = if (scale < 1f) {
+        android.graphics.Bitmap.createScaledBitmap(
+            source,
+            (source.width * scale).toInt().coerceAtLeast(1),
+            (source.height * scale).toInt().coerceAtLeast(1),
+            true
+        )
+    } else source
+
+    val values = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "damedast-" + System.currentTimeMillis() + ".jpg")
+        put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/DAMEDAST")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
+    }
+    val uri = context.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+    if (uri == null) {
+        if (outputBitmap !== source) outputBitmap.recycle()
+        return false
+    }
+
+    val saved = runCatching {
+        context.contentResolver.openOutputStream(uri)?.use { output ->
+            outputBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, output)
+        } ?: false
+    }.getOrDefault(false)
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (saved) {
+            val ready = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            }
+            context.contentResolver.update(uri, ready, null, null)
+        } else {
+            context.contentResolver.delete(uri, null, null)
+        }
+    } else if (!saved) {
+        context.contentResolver.delete(uri, null, null)
+    }
+
+    if (outputBitmap !== source) outputBitmap.recycle()
+    return saved
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -234,11 +308,11 @@ private fun HomeScreen(
                 Column(Modifier.padding(22.dp)) {
                     Text("DAMEDAST", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
-                    Text("نسخه اندروید ۹", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                    Text("نسخه اندروید ۱۰", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
                     Text("ساختار بومی اندروید با رابط فارسی و راست‌چین", color = Color(0xFFD4E0E5), fontSize = 13.sp)
                     Spacer(Modifier.height(12.dp))
-                    Text("9.0.0", color = Color(0xFF8DD3D8), fontSize = 12.sp)
+                    Text("10.0.0", color = Color(0xFF8DD3D8), fontSize = 12.sp)
                 }
             }
         }
@@ -330,6 +404,9 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
     var qrBitmap by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     var scannedQr by rememberSaveable { mutableStateOf<String?>(null) }
     var qrError by rememberSaveable { mutableStateOf<String?>(null) }
+    var pdfPreview by remember { mutableStateOf<PdfPagePreview?>(null) }
+    var pdfPageIndex by rememberSaveable { mutableIntStateOf(0) }
+    var pdfError by rememberSaveable { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -351,7 +428,15 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
             }
             runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             if (title == "ابزارهای تصویری") {
-                selectedImage = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                selectedImage = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                }.getOrNull()
+            }
+            if (title == "نمایش PDF") {
+                pdfPageIndex = 0
+                pdfError = null
+                pdfPreview = runCatching { renderPdfPreview(context, uri, 0) }.getOrNull()
+                if (pdfPreview == null) pdfError = "فایل PDF قابل خواندن نیست."
             }
         }
     }
@@ -651,6 +736,51 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                     }
                 }
             }
+        } else if (title == "نمایش PDF") {
+            item {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("نمایشگر PDF", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                        Text("فایل PDF را انتخاب کن تا صفحات آن همین‌جا نمایش داده شوند.", color = Muted, fontSize = 12.sp)
+                        Button(onClick = { filePicker.launch(arrayOf("application/pdf")) }, modifier = Modifier.fillMaxWidth()) {
+                            Text("انتخاب فایل PDF")
+                        }
+                        selectedFileName?.let { Text("فایل: $it", color = MaterialTheme.colorScheme.onSurface) }
+                        pdfPreview?.let { preview ->
+                            Text("صفحه ${pdfPageIndex + 1} از ${preview.pageCount}", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+                            Image(
+                                preview.bitmap.asImageBitmap(),
+                                contentDescription = "صفحه PDF",
+                                modifier = Modifier.fillMaxWidth().height(440.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                androidx.compose.material3.OutlinedButton(
+                                    onClick = {
+                                        val nextIndex = (pdfPageIndex - 1).coerceAtLeast(0)
+                                        val uri = selectedUri?.let { Uri.parse(it) }
+                                        val next = uri?.let { runCatching { renderPdfPreview(context, it, nextIndex) }.getOrNull() }
+                                        if (next != null) { pdfPageIndex = nextIndex; pdfPreview = next }
+                                    },
+                                    enabled = pdfPageIndex > 0,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("صفحه قبل") }
+                                Button(
+                                    onClick = {
+                                        val nextIndex = (pdfPageIndex + 1).coerceAtMost(preview.pageCount - 1)
+                                        val uri = selectedUri?.let { Uri.parse(it) }
+                                        val next = uri?.let { runCatching { renderPdfPreview(context, it, nextIndex) }.getOrNull() }
+                                        if (next != null) { pdfPageIndex = nextIndex; pdfPreview = next }
+                                    },
+                                    enabled = pdfPageIndex < preview.pageCount - 1,
+                                    modifier = Modifier.weight(1f)
+                                ) { Text("صفحه بعد") }
+                            }
+                        }
+                        pdfError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }
+                }
+            }
         } else if (title == "مدیریت فایل‌ها" || title == "ابزارهای تصویری") {
             item {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
@@ -667,7 +797,23 @@ private fun ToolDetailScreen(title: String, padding: PaddingValues, isSaved: Boo
                                 selectedImage = null
                             }.padding(vertical = 5.dp))
                         }
-                        selectedImage?.let { bitmap -> Image(bitmap.asImageBitmap(), contentDescription = "پیش‌نمایش تصویر", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit) }
+                        selectedImage?.let { bitmap ->
+                            Image(bitmap.asImageBitmap(), contentDescription = "پیش‌نمایش تصویر", modifier = Modifier.fillMaxWidth().height(220.dp), contentScale = ContentScale.Fit)
+                            if (title == "ابزارهای تصویری") {
+                                Text("ذخیره نسخه کم‌حجم‌تر؛ اندازه ضلع بلند حداکثر ۱۶۰۰ پیکسل و کیفیت JPEG برابر ۸۰٪.", color = Muted, fontSize = 11.sp)
+                                Button(
+                                    onClick = {
+                                        val saved = saveCompressedImage(context, bitmap)
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            if (saved) "تصویر فشرده‌شده در پوشه Pictures/DAMEDAST ذخیره شد." else "ذخیره تصویر انجام نشد.",
+                                            android.widget.Toast.LENGTH_LONG
+                                        ).show()
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("فشرده‌سازی و ذخیره تصویر") }
+                            }
+                        }
                         if (selectedUri != null) {
                             Button(onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(selectedUri), context.contentResolver.getType(Uri.parse(selectedUri))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }, modifier = Modifier.fillMaxWidth()) { Text("باز کردن فایل") }
                             Button(onClick = { val uri = Uri.parse(selectedUri); val share = Intent(Intent.ACTION_SEND).setType(context.contentResolver.getType(uri) ?: "*/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); context.startActivity(Intent.createChooser(share, "اشتراک‌گذاری فایل")) }, modifier = Modifier.fillMaxWidth()) { Text("اشتراک‌گذاری") }
@@ -958,6 +1104,6 @@ private fun AccountScreen(padding: PaddingValues, darkMode: Boolean, onDarkModeC
                 }
             }
         }
-        Text("DAMEDAST Android · 9.0.0", color = Muted, fontSize = 11.sp)
+        Text("DAMEDAST Android · 10.0.0", color = Muted, fontSize = 11.sp)
     }
 }
